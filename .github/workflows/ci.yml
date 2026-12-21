@@ -1,0 +1,40 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --locked --release --target wasm32-unknown-unknown
+      - name: Package the plugin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tools=wasm-tools-1.264.0-x86_64-linux
+          gh release download v1.264.0 --repo bytecodealliance/wasm-tools --pattern "$tools.tar.gz"
+          echo "cd8f0476b2cf39b5ea938b1617cfd26b288323049ba623db111b49da718fd4a1  $tools.tar.gz" | sha256sum --check
+          tar -xzf "$tools.tar.gz" "$tools/wasm-tools"
+          mkdir go
+          cp plugin.toml go/
+          "$tools/wasm-tools" component new target/wasm32-unknown-unknown/release/mitos_go_tests.wasm -o go/plugin.wasm
+          "$tools/wasm-tools" validate go/plugin.wasm
+          tar --format=ustar -czf go.tar.gz go/plugin.toml go/plugin.wasm
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: plugin
+          path: go.tar.gz
+          if-no-files-found: error

@@ -32,6 +32,18 @@ since Go reads files from disk.
 Run `:workspace-trust` if Mitos asks for permission to run external commands.
 Only trust projects you have reviewed.
 
+## Configure the test timeout
+
+Both commands give Go tests 90 seconds by default. To change the timeout,
+add a Go duration to your Mitos `config.toml` and run `:config-reload`.
+
+```toml
+[plugins.go.config]
+timeout = "45s"
+```
+
+Mitos limits the whole command, including compilation, to two minutes.
+
 ## Develop
 
 Install [rustup](https://rustup.rs/) and run `cargo test --locked` in this

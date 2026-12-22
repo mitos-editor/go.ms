@@ -94,9 +94,8 @@ dependencies = [
 
 [[package]]
 name = "mitos-plugin"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "016854b6eeb979d60098a6efefa687c971fb640d3a84e7904b79a11cd4fd70aa"
+version = "0.3.0"
+source = "git+https://github.com/mitos-editor/mitos?rev=f861e26c2727f2438a81fb31d16fa2350d88c627#f861e26c2727f2438a81fb31d16fa2350d88c627"
 dependencies = [
  "serde",
  "serde_json",

@@ -55,32 +55,19 @@ fn coverage(ctx: &CommandContext, layer: Layer) -> Result {
     let text = ctx.document().contents()?;
     let timeout = ctx.settings::<Settings>()?.timeout_flag();
     ctx.process().progress("Running Go tests with coverage")?;
-    // Use a private temporary file, never overwrite a project's cover.out.
-    let path = run(ctx, &["mktemp"])?;
-    let path = path.trim_end();
-    if !path.starts_with('/')
-        || !path
-            .rsplit('/')
-            .next()
-            .is_some_and(|s| s.starts_with("tmp."))
-    {
-        return Err("Coverage requires a Unix mktemp with an absolute temporary path".into());
-    }
-    let profile = run(
+    let output = ctx.process().temporary_file()?;
+    run(
         ctx,
         &[
             "go",
             "test",
             "-count=1",
             &timeout,
-            &format!("-coverprofile={path}"),
+            &format!("-coverprofile={}", output.path()),
             ".",
         ],
-    )
-    .and_then(|_| run(ctx, &["cat", path]));
-    let cleanup = run(ctx, &["rm", path]);
-    let profile = profile?;
-    cleanup?;
+    )?;
+    let profile = output.read()?;
     let (items, hit, total) = highlights(&text, &name, &profile)?;
     ctx.decorations(layer).set(&items)?;
     if total == 0 {

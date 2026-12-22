@@ -13,7 +13,7 @@ crate-type = ["cdylib"]
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-mitos-plugin = "0.2"
+mitos-plugin = { git = "https://github.com/mitos-editor/mitos", rev = "f861e26c2727f2438a81fb31d16fa2350d88c627" }
 
 [profile.release]
 opt-level = "s"

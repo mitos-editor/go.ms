@@ -2,17 +2,17 @@
 
 Install [Go](https://go.dev/dl/) and make sure `go` is on your `PATH`.
 
-## Install
+## Try the preview
 
-This version requires the experimental Mitos plugin API 0.2. Check
-`ms --health --summary` before installing. The v0.1.0 release uses the
-older API.
+Use [Mitos with the experimental 0.3 API](https://github.com/mitos-editor/mitos/pull/1519).
+Check `ms --health --summary` before installing. Download the `plugin` artifact
+from this branch’s CI run, unzip it and run
 
 ```fish
-ms --install-plugin mitos-editor/go.ms
+ms --install-plugin go.tar.gz
 ```
 
-If Mitos is open, run `:plugin-reload go`. Use `ms --update-plugin go` to update.
+The public release still works with API 0.2.
 
 ## Run tests
 
@@ -35,16 +35,15 @@ clear those labels. In the results picker, press Enter to jump to a known
 location or Ctrl-q to send locations to the quicklist. Previews are short
 and only kept for the current session.
 
-`:go.test` and `:go.test-nearest` also report failures as diagnostics.
-Run the same command again to replace or clear its diagnostics. The two
-rerun commands update the picker and inline results only.
+Press `Space l` on a saved test function to run it. Each test command,
+including a rerun, replaces the previous test diagnostics. Add `"plugins"`
+to your status line to see the last result.
 
 ## Check coverage and speed
 
 - In a saved Go source file outside the tests, run `:go.coverage` to
   highlight covered and missed statements. Run `:go.clear-coverage` to
-  remove the highlights. Coverage needs the Unix tools `mktemp`, `cat`
-  and `rm`.
+  remove the highlights. Mitos cleans up the temporary coverage file.
 - Run `:go.benchmark` twice in the same package to compare nanoseconds
   per operation. Lower is faster. Each result is a single measurement,
   so small differences can be noise.
@@ -54,7 +53,7 @@ rerun commands update the picker and inline results only.
 Place the cursor inside a struct. Run `:go.add-tags` to add missing JSON
 tags, e.g. `UserID` becomes `user_id`. Run `:go.remove-tags` to remove
 JSON tags, including existing ones. Other tags stay in place. These commands
-work on exported fields declared one per line. Use undo to revert the edit.
+work on exported fields declared one per declaration. Use undo to revert the edit.
 
 ## Configure the test timeout
 

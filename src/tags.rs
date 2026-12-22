@@ -9,41 +9,21 @@ pub(super) fn register(editor: &mut Plugin) {
         editor
             .command(name, description, move |ctx, _| edit(ctx, add))
             .language("go")
+            .inside("struct_type")
             .code_action(description);
     }
 }
 
 fn edit(ctx: &CommandContext, add: bool) -> Result {
     let doc = ctx.document();
-    let mut path = ctx.syntax().path(ctx.selection().cursor()?)?;
-    // The cursor may be on the type name immediately before the struct.
-    if !path.iter().any(|n| n.kind == "struct_type")
-        && let Some(spec) = path
-            .iter()
-            .find(|n| n.kind == "type_spec" || n.kind == "type_declaration")
-    {
-        let start = spec.range.start;
-        let text = doc.text(spec.range)?;
-        if let Some((before, _)) = text.split_once("struct") {
-            path = ctx.syntax().path(start + before.chars().count() as u32)?;
-        }
-    }
+    let path = ctx.syntax().path(ctx.selection().cursor()?)?;
     let item = path
         .iter()
         .find(|n| n.kind == "struct_type")
         .ok_or("Place the cursor inside a Go struct")?;
-    let start = doc.position(item.range.start)?.line;
-    let end = doc.position(item.range.end)?.line;
     let mut edits = Vec::new();
-    for line in start..=end {
-        let content = doc.line(line)?;
-        let trimmed = content.trim_start();
-        if trimmed.is_empty() || trimmed.starts_with('/') {
-            continue;
-        }
-        let column = content[..content.len() - trimmed.len()].chars().count() as u32;
-        let offset = doc.offset(mitos_plugin::Position { line, column })?;
-        let nodes = ctx.syntax().path(offset)?;
+    for field in ctx.syntax().nodes("field_declaration", item.range)? {
+        let nodes = ctx.syntax().path(field.range.start)?;
         let mut iter = nodes.iter();
         let Some(id) = iter.next().filter(|n| n.kind == "field_identifier") else {
             continue;

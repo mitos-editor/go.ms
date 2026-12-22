@@ -7,10 +7,11 @@ const MAX_MESSAGE_BYTES: usize = 1024;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
-struct Event {
-    action: String,
-    test: Option<String>,
-    output: Option<String>,
+pub(super) struct Event {
+    pub(super) action: String,
+    pub(super) elapsed: Option<f64>,
+    pub(super) test: Option<String>,
+    pub(super) output: Option<String>,
     output_type: Option<String>,
 }
 
@@ -29,7 +30,7 @@ struct TestOutput {
     has_typed_error: bool,
 }
 
-fn events(stdout: &str) -> impl Iterator<Item = Event> {
+pub(super) fn events(stdout: &str) -> impl Iterator<Item = Event> {
     stdout
         .lines()
         .filter_map(|line| serde_json::from_str(line).ok())
@@ -167,7 +168,7 @@ fn clipped(message: &str) -> &str {
     &message[..message.floor_char_boundary(MAX_MESSAGE_BYTES.min(message.len()))]
 }
 
-fn location(line: &str) -> Option<(String, u32, Option<u32>, &str)> {
+pub(super) fn location(line: &str) -> Option<(String, u32, Option<u32>, &str)> {
     let (path, rest) = line.trim().split_once(".go:")?;
     if path.is_empty() {
         return None;

@@ -1,6 +1,8 @@
 mod output;
 
-use mitos_plugin::{CommandContext, Diagnostic, FilePosition, Location, Plugin, Result, Severity};
+use mitos_plugin::{
+    CommandContext, Diagnostic, FilePosition, JobEvent, Location, Plugin, Result, Severity,
+};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -23,33 +25,30 @@ impl Settings {
 }
 
 fn setup(editor: &mut Plugin) {
-    editor.command(
-        "test",
-        "Run the current Go package's tests and annotate failures.",
-        |ctx, args| run(ctx, args, false),
-    );
-    editor.command(
-        "test-nearest",
-        "Run the Go test under the cursor and annotate failures.",
-        |ctx, args| run(ctx, args, true),
-    );
+    editor
+        .command(
+            "test",
+            "Run the current Go package's tests and annotate failures.",
+            |ctx, _| run(ctx, false),
+        )
+        .language("go")
+        .code_action("Run Go package tests");
+    editor
+        .command(
+            "test-nearest",
+            "Run the Go test under the cursor and annotate failures.",
+            |ctx, _| run(ctx, true),
+        )
+        .language("go")
+        .filename("*_test.go")
+        .code_action("Run nearest Go test");
 }
 
-fn run(ctx: &CommandContext, command_args: &[String], nearest: bool) -> Result {
-    if !command_args.is_empty() {
-        return Err("Go test commands take no arguments".into());
-    }
+fn run(ctx: &CommandContext, nearest: bool) -> Result {
     let mut args = ctx.settings::<Settings>()?.test_args();
     let target = if nearest {
-        let buffer = ctx.buffer_info().ok_or("open a Go test file first")?;
-        if buffer.language.as_deref() != Some("go")
-            || !buffer
-                .file_name
-                .is_some_and(|name| name.ends_with("_test.go"))
-        {
-            return Err("open a Go test file to run the nearest test".into());
-        }
         let target = ctx
+            .syntax()
             .tag_at_cursor("function", r"^Test([^\p{Ll}]|$)")?
             .ok_or("place the cursor inside a Go test function")?;
         args.push(format!("-run=^{}$", target.name));
@@ -58,22 +57,36 @@ fn run(ctx: &CommandContext, command_args: &[String], nearest: bool) -> Result {
         None
     };
     args.push(".".into());
-    let result = ctx.run_process(&args)?;
-    if result.exit_code == Some(0) {
+    let process = ctx.process();
+    process.progress("Running Go tests")?;
+    let mut stdout = Vec::new();
+    let mut stderr = Vec::new();
+    let exit_code = process.run_streaming(&args, |event| {
+        match event {
+            JobEvent::Stdout(bytes) => stdout.extend(bytes),
+            JobEvent::Stderr(bytes) => stderr.extend(bytes),
+            JobEvent::Exited(_) => {}
+        }
+        Ok(())
+    })?;
+    // A chunk may end in the middle of a UTF-8 character or a JSON line.
+    let stdout = String::from_utf8_lossy(&stdout);
+    let stderr = String::from_utf8_lossy(&stderr);
+    if exit_code == Some(0) {
         if let Some(name) = target {
-            output::check_test(&result.stdout, &name)?;
+            output::check_test(&stdout, &name)?;
         }
         ctx.set_diagnostics(&[])?;
-        return ctx.message("Go tests passed");
+        return ctx.ui().message("Go tests passed");
     }
-    let findings = output::findings(&result.stdout, &result.stderr, || {
-        let package = ctx
-            .run_process(&["go", "list", "-e", "-f", "{{.Dir}}", "."])
+    let findings = output::findings(&stdout, &stderr, || {
+        let package = process
+            .run(&["go", "list", "-e", "-f", "{{.Dir}}", "."])
             .ok()?;
         (package.exit_code == Some(0)).then_some(package.stdout)
     });
     let status = if findings.is_empty() {
-        let detail = result.stderr.lines().find(|line| !line.trim().is_empty());
+        let detail = stderr.lines().find(|line| !line.trim().is_empty());
         detail
             .map(|line| {
                 format!(
@@ -100,7 +113,7 @@ fn run(ctx: &CommandContext, command_args: &[String], nearest: bool) -> Result {
         })
         .collect();
     ctx.set_diagnostics(&diagnostics)?;
-    ctx.message(&status)
+    ctx.ui().message(&status)
 }
 
 mitos_plugin::export!(setup);

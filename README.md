@@ -8,15 +8,11 @@ This version requires the experimental Mitos plugin API 0.2. Check
 `ms --health --summary` before installing. The v0.1.0 release uses the
 older API.
 
-Download the `plugin` artifact from a successful [CI run](https://github.com/mitos-editor/go.ms/actions/workflows/ci.yml)
-for this revision. Unzip it and run this command in the directory
-containing `go.tar.gz`.
-
-```sh
-ms --install-plugin go.tar.gz
+```fish
+ms --install-plugin mitos-editor/go.ms
 ```
 
-If Mitos is open, run `:plugin-reload go`. Repeat the installation to update.
+If Mitos is open, run `:plugin-reload go`. Use `ms --update-plugin go` to update.
 
 ## Run tests
 

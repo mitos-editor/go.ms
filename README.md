@@ -19,7 +19,8 @@ If Mitos is open, run `:plugin-reload go`. Repeat the installation to update.
 
 ## Use
 
-Open a saved Go file in a project you trust.
+Open a saved Go file in a project you trust. Choose a test from the code
+actions menu or run a command. Press Ctrl-c to stop a run.
 
 - Run `:go.test` to test the package in the current file's directory.
 - In a `_test.go` file, place the cursor inside a test function and run

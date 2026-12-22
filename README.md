@@ -4,7 +4,7 @@ Install [Go](https://go.dev/dl/) and make sure `go` is on your `PATH`.
 
 ## Try the preview
 
-Use [Mitos with the experimental 0.3 API](https://github.com/mitos-editor/mitos/pull/1519).
+Use [Mitos with the experimental 0.3 API](https://github.com/mitos-editor/mitos/pull/1521).
 Check `ms --health --summary` before installing. Download the `plugin` artifact
 from this branch’s CI run, unzip it and run
 

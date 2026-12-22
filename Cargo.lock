@@ -95,7 +95,7 @@ dependencies = [
 [[package]]
 name = "mitos-plugin"
 version = "0.2.0"
-source = "git+https://github.com/mitos-editor/mitos?rev=94a4d0a935145de327375c6c32137f8468d94bf2#94a4d0a935145de327375c6c32137f8468d94bf2"
+source = "git+https://github.com/mitos-editor/mitos?rev=8e29c5453120f778b652cbf9c48a6d6e4a6f0857#8e29c5453120f778b652cbf9c48a6d6e4a6f0857"
 dependencies = [
  "serde",
  "serde_json",

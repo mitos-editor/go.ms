@@ -1,6 +1,26 @@
 mod output;
 
 use mitos_plugin::{CommandContext, Diagnostic, FilePosition, Location, Plugin, Result, Severity};
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Settings {
+    timeout: Option<String>,
+}
+
+impl Settings {
+    fn test_args(&self) -> Vec<String> {
+        let timeout = self.timeout.as_deref().unwrap_or("90s");
+        vec![
+            "go".into(),
+            "test".into(),
+            "-json".into(),
+            "-count=1".into(),
+            format!("-timeout={timeout}"),
+        ]
+    }
+}
 
 fn setup(editor: &mut Plugin) {
     editor.command(
@@ -19,13 +39,7 @@ fn run(ctx: &CommandContext, command_args: &[String], nearest: bool) -> Result {
     if !command_args.is_empty() {
         return Err("Go test commands take no arguments".into());
     }
-    let mut args = vec![
-        "go".to_owned(),
-        "test".into(),
-        "-json".into(),
-        "-count=1".into(),
-        "-timeout=90s".into(),
-    ];
+    let mut args = ctx.settings::<Settings>()?.test_args();
     let target = if nearest {
         let buffer = ctx.buffer_info().ok_or("open a Go test file first")?;
         if buffer.language.as_deref() != Some("go")
@@ -90,3 +104,24 @@ fn run(ctx: &CommandContext, command_args: &[String], nearest: bool) -> Result {
 }
 
 mitos_plugin::export!(setup);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_timeout_defaults_to_ninety_seconds() {
+        let settings: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(
+            settings.test_args(),
+            ["go", "test", "-json", "-count=1", "-timeout=90s"]
+        );
+    }
+
+    #[test]
+    fn passes_the_configured_duration_to_go() {
+        let settings: Settings = serde_json::from_str(r#"{"timeout":"1m15s"}"#).unwrap();
+        assert_eq!(settings.test_args().last().unwrap(), "-timeout=1m15s");
+        assert!(serde_json::from_str::<Settings>(r#"{"timeout":75}"#).is_err());
+    }
+}

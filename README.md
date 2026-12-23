@@ -2,17 +2,15 @@
 
 Install [Go](https://go.dev/dl/) and make sure `go` is on your `PATH`.
 
-## Try the preview
+## Install
 
-Use [Mitos with the experimental 0.3 API](https://github.com/mitos-editor/mitos/pull/1521).
-Check `ms --health --summary` before installing. Download the `plugin` artifact
-from this branch’s CI run, unzip it and run
+Check that `ms --health --summary` shows plugin API 0.3, then run
 
 ```fish
-ms --install-plugin go.tar.gz
+ms --install-plugin mitos-editor/go.ms
 ```
 
-The public release still works with API 0.2.
+If you still use API 0.2, pin [v0.2.0](https://github.com/mitos-editor/go.ms/releases/tag/v0.2.0) in your [Mitos config](https://github.com/mitos-editor/mitos/blob/main/book/src/plugins.md#keep-your-plugin-list-in-configtoml).
 
 ## Run tests
 

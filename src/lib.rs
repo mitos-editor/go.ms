@@ -32,6 +32,44 @@ impl Settings {
 fn setup(editor: &mut Plugin) {
     measure::register(editor);
     tags::register(editor);
+    let group = editor.diagnostics("tests");
+    editor.code_lenses("go", |ctx| {
+        let doc = ctx.document();
+        if !doc.info().is_some_and(|info| {
+            !info.modified
+                && info
+                    .file_name
+                    .as_deref()
+                    .is_some_and(|s| s.ends_with("_test.go"))
+        }) {
+            return Ok(vec![]);
+        }
+        let end = doc.contents()?.chars().count() as u32;
+        let mut lenses = Vec::new();
+        for function in ctx.syntax().nodes("function_declaration", 0..end)? {
+            let at = function.range.start;
+            let line = doc.line(doc.position(at)?.line)?;
+            let Some(name) = line
+                .trim_start()
+                .strip_prefix("func")
+                .and_then(|s| s.trim_start().split_once('('))
+                .map(|(name, _)| name.trim())
+            else {
+                continue;
+            };
+            if name != "TestMain"
+                && name
+                    .strip_prefix("Test")
+                    .is_some_and(|suffix| !suffix.starts_with(char::is_lowercase))
+            {
+                lenses.push(mitos_plugin::CodeLens::new(at, "Run test", "test-nearest"));
+            }
+            if lenses.len() == 512 {
+                break;
+            }
+        }
+        Ok(lenses)
+    });
     let results = editor.decorations("test-results");
     editor
         .command(
@@ -57,14 +95,16 @@ fn setup(editor: &mut Plugin) {
         ),
     ] {
         editor
-            .command(name, description, move |ctx, _| run(ctx, tests, results))
+            .command(name, description, move |ctx, _| {
+                run(ctx, tests, results, group)
+            })
             .language("go");
     }
     editor
         .command(
             "test",
             "Run the current Go package's tests and annotate failures.",
-            move |ctx, _| run(ctx, Tests::Package, results),
+            move |ctx, _| run(ctx, Tests::Package, results, group),
         )
         .language("go")
         .code_action("Run Go package tests");
@@ -77,7 +117,7 @@ fn setup(editor: &mut Plugin) {
                     .syntax()
                     .tag_at_cursor("function", r"^Test([^\p{Ll}]|$)")?
                     .ok_or("place the cursor inside a Go test function")?;
-                run(ctx, Tests::Nearest(&test.name), results)
+                run(ctx, Tests::Nearest(&test.name), results, group)
             },
         )
         .language("go")
@@ -93,16 +133,21 @@ enum Tests<'a> {
     Failed,
 }
 
-fn run(ctx: &CommandContext, tests: Tests<'_>, results: mitos_plugin::Layer) -> Result {
+fn run(
+    ctx: &CommandContext,
+    tests: Tests<'_>,
+    results: mitos_plugin::Layer,
+    group: mitos_plugin::DiagnosticGroup,
+) -> Result {
     let filter = match tests {
         Tests::Package => Vec::new(),
         Tests::Nearest(name) => vec![name.to_owned()],
         Tests::Last => results::previous(ctx, false)?,
         Tests::Failed => results::previous(ctx, true)?,
     };
-    // Each Mitos command owns its diagnostics. Repeat commands would duplicate
-    // failures already reported by the original command.
-    let publish = matches!(tests, Tests::Package | Tests::Nearest(_));
+    if !ctx.process().executable_exists("go")? {
+        return Err("Install Go and make sure go is on PATH".into());
+    }
     let mut args = ctx.settings::<Settings>()?.test_args();
     if !filter.is_empty() {
         args.push(results::pattern(&filter)?);
@@ -112,9 +157,30 @@ fn run(ctx: &CommandContext, tests: Tests<'_>, results: mitos_plugin::Layer) -> 
     process.progress("Running Go tests")?;
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
+    let mut processed = 0;
+    let mut completed = 0;
     let exit_code = process.run_streaming(&args, |event| {
         match event {
-            JobEvent::Stdout(bytes) => stdout.extend(bytes),
+            JobEvent::Stdout(bytes) => {
+                let previous = stdout.len();
+                stdout.extend(bytes);
+                // Only complete JSON lines can be decoded across chunk boundaries.
+                if let Some(last) = stdout[previous..].iter().rposition(|b| *b == b'\n') {
+                    let end = previous + last + 1;
+                    let data = String::from_utf8_lossy(&stdout[processed..end]);
+                    let count = output::events(&data)
+                        .filter(|e| {
+                            e.test.is_some()
+                                && matches!(e.action.as_str(), "pass" | "fail" | "skip")
+                        })
+                        .count() as u32;
+                    if count > 0 {
+                        completed += count;
+                        process.progress_count("Go tests", completed, None)?;
+                    }
+                    processed = end;
+                }
+            }
             JobEvent::Stderr(bytes) => stderr.extend(bytes),
             JobEvent::Exited(_) => {}
         }
@@ -128,9 +194,8 @@ fn run(ctx: &CommandContext, tests: Tests<'_>, results: mitos_plugin::Layer) -> 
         for name in &filter {
             output::check_test(&stdout, name)?;
         }
-        if publish {
-            ctx.set_diagnostics(&[])?;
-        }
+        ctx.diagnostics(group).clear()?;
+        ctx.set_statusline("Go tests passed")?;
         snapshot?;
         return ctx.ui().message("Go tests passed");
     }
@@ -143,14 +208,6 @@ fn run(ctx: &CommandContext, tests: Tests<'_>, results: mitos_plugin::Layer) -> 
                 &line[..line.floor_char_boundary(256)]
             )
         });
-    if !publish {
-        snapshot?;
-        return ctx.ui().message(
-            detail
-                .as_deref()
-                .unwrap_or("Go tests failed. Run :go.test-results to inspect the output"),
-        );
-    }
     let findings = output::findings(&stdout, &stderr, || {
         let package = process
             .run(&["go", "list", "-e", "-f", "{{.Dir}}", "."])
@@ -176,7 +233,8 @@ fn run(ctx: &CommandContext, tests: Tests<'_>, results: mitos_plugin::Layer) -> 
             message: finding.message,
         })
         .collect();
-    ctx.set_diagnostics(&diagnostics)?;
+    ctx.diagnostics(group).set(&diagnostics)?;
+    ctx.set_statusline("Go tests failed")?;
     snapshot?;
     ctx.ui().message(&status)
 }

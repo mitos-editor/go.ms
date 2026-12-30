@@ -85,7 +85,7 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
 name = "mitos-go-tests"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "mitos-plugin",
  "serde",
@@ -94,9 +94,9 @@ dependencies = [
 
 [[package]]
 name = "mitos-plugin"
-version = "0.3.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "98ea813f051a8806d0dd6ee0339e252a2703965ea5d06c1dd73e274cf64b5566"
+checksum = "9423c865ce549f1f93c949a25b2af5cb97cd8218d089555a1fbd506985652cd9"
 dependencies = [
  "serde",
  "serde_json",

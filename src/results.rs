@@ -227,7 +227,7 @@ pub(super) fn show(ctx: &CommandContext) -> Result {
         return ctx.ui().message("No test results for this workspace");
     }
     ctx.ui().pick(
-        &format!("Go tests · {} of {total}", rows.len()),
+        format!("Go tests · {} of {total}", rows.len()),
         rows.into_iter().map(Report::choice),
     )
 }

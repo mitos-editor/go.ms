@@ -16,14 +16,15 @@ pub(super) fn register(editor: &mut Plugin) {
 
 fn edit(ctx: &CommandContext, add: bool) -> Result {
     let doc = ctx.document();
-    let path = ctx.syntax().path(ctx.selection().cursor()?)?;
+    let syntax = ctx.syntax().ok_or("Go syntax is unavailable")?;
+    let path = syntax.path(ctx.selection().cursor()?)?;
     let item = path
         .iter()
         .find(|n| n.kind == "struct_type")
         .ok_or("Place the cursor inside a Go struct")?;
     let mut edits = Vec::new();
-    for field in ctx.syntax().nodes("field_declaration", item.range)? {
-        let nodes = ctx.syntax().path(field.range.start)?;
+    for field in syntax.nodes("field_declaration", item.range)? {
+        let nodes = syntax.path(field.range.start)?;
         let mut iter = nodes.iter();
         let Some(id) = iter.next().filter(|n| n.kind == "field_identifier") else {
             continue;

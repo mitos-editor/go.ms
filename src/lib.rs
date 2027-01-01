@@ -33,7 +33,7 @@ fn setup(editor: &mut Plugin) {
     measure::register(editor);
     tags::register(editor);
     let group = editor.diagnostics("tests");
-    editor.code_lenses("go", |ctx| {
+    editor.language("go").code_lenses(|ctx| {
         let doc = ctx.document();
         if !doc.info().is_some_and(|info| {
             !info.modified
@@ -44,9 +44,12 @@ fn setup(editor: &mut Plugin) {
         }) {
             return Ok(vec![]);
         }
+        let Some(syntax) = ctx.syntax() else {
+            return Ok(vec![]);
+        };
         let end = doc.contents()?.chars().count() as u32;
         let mut lenses = Vec::new();
-        for function in ctx.syntax().nodes("function_declaration", 0..end)? {
+        for function in syntax.nodes("function_declaration", 0..end)? {
             let at = function.range.start;
             let line = doc.line(doc.position(at)?.line)?;
             let Some(name) = line
@@ -115,6 +118,7 @@ fn setup(editor: &mut Plugin) {
             move |ctx, _| {
                 let test = ctx
                     .syntax()
+                    .ok_or("Go syntax is unavailable")?
                     .tag_at_cursor("function", r"^Test([^\p{Ll}]|$)")?
                     .ok_or("place the cursor inside a Go test function")?;
                 run(ctx, Tests::Nearest(&test.name), results, group)
